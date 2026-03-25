@@ -1,0 +1,1314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PriceTracker — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0c0f;
+  --bg2: #111318;
+  --bg3: #181c24;
+  --border: #1f2533;
+  --border2: #2a3144;
+  --text: #e8eaf0;
+  --muted: #5a6278;
+  --accent: #00d4aa;
+  --accent2: #7b61ff;
+  --red: #ff4d6a;
+  --amber: #f5a623;
+  --green: #00d4aa;
+  --blue: #4d9fff;
+  --font-display: 'Syne', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+html { font-size:14px; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-mono);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Scanline overlay ── */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,212,170,.012) 2px, rgba(0,212,170,.012) 4px);
+  pointer-events:none;
+  z-index:999;
+}
+
+/* ── Header ── */
+header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg2);
+  position:sticky;
+  top:0;
+  z-index:100;
+}
+.logo {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: -.01em;
+}
+.logo span { color: var(--accent); }
+.status-bar {
+  display:flex;
+  align-items:center;
+  gap:20px;
+  font-size:.75rem;
+  color: var(--muted);
+}
+.live-dot {
+  width:7px; height:7px;
+  border-radius:50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+.btn {
+  padding: 7px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size:.75rem;
+  cursor:pointer;
+  transition: all .15s;
+  letter-spacing:.02em;
+}
+.btn:hover { background: var(--bg3); border-color: var(--accent); color: var(--accent); }
+.btn-accent {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+  font-weight:700;
+}
+.btn-accent:hover { background: #00f0c0; color:#000; }
+.btn-red { border-color: var(--red); color: var(--red); }
+.btn-red:hover { background: rgba(255,77,106,.1); }
+
+/* ── Layout ── */
+.layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  min-height: calc(100vh - 57px);
+}
+
+/* ── Sidebar ── */
+aside {
+  background: var(--bg2);
+  border-right: 1px solid var(--border);
+  padding: 20px 0;
+}
+.nav-section {
+  padding: 0 16px;
+  margin-bottom:24px;
+}
+.nav-label {
+  font-size:.65rem;
+  color: var(--muted);
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  padding: 0 8px;
+  margin-bottom:6px;
+}
+.nav-item {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding: 9px 12px;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:.8rem;
+  color: var(--muted);
+  transition: all .15s;
+  border: 1px solid transparent;
+}
+.nav-item:hover { color: var(--text); background: var(--bg3); }
+.nav-item.active { color: var(--accent); background: rgba(0,212,170,.08); border-color: rgba(0,212,170,.15); }
+.nav-item .icon { font-size:14px; width:18px; text-align:center; }
+.nav-badge {
+  margin-left:auto;
+  background: var(--red);
+  color:#fff;
+  font-size:.6rem;
+  font-weight:700;
+  padding:1px 6px;
+  border-radius:99px;
+  min-width:18px;
+  text-align:center;
+}
+.nav-badge.amber { background: var(--amber); color:#000; }
+
+/* ── Main ── */
+main { padding: 28px; overflow-y:auto; }
+
+.page { display:none; }
+.page.active { display:block; }
+
+/* ── Page header ── */
+.page-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:24px;
+}
+.page-title {
+  font-family: var(--font-display);
+  font-size:1.5rem;
+  font-weight:700;
+}
+.page-sub { font-size:.75rem; color:var(--muted); margin-top:3px; }
+
+/* ── Metric grid ── */
+.metrics {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:12px;
+  margin-bottom:24px;
+}
+.metric-card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius:10px;
+  padding:16px 20px;
+  position:relative;
+  overflow:hidden;
+  transition: border-color .15s;
+}
+.metric-card:hover { border-color: var(--border2); }
+.metric-card::before {
+  content:'';
+  position:absolute;
+  top:0; left:0; right:0;
+  height:2px;
+}
+.metric-card.green::before { background: var(--green); }
+.metric-card.red::before { background: var(--red); }
+.metric-card.amber::before { background: var(--amber); }
+.metric-card.blue::before { background: var(--blue); }
+.metric-label { font-size:.7rem; color:var(--muted); letter-spacing:.05em; text-transform:uppercase; margin-bottom:8px; }
+.metric-value { font-family:var(--font-display); font-size:1.8rem; font-weight:700; line-height:1; }
+.metric-value.green { color:var(--green); }
+.metric-value.red { color:var(--red); }
+.metric-value.amber { color:var(--amber); }
+.metric-sub { font-size:.7rem; color:var(--muted); margin-top:6px; }
+.metric-delta {
+  display:inline-flex;
+  align-items:center;
+  gap:3px;
+  font-size:.7rem;
+  padding:2px 7px;
+  border-radius:4px;
+  margin-top:6px;
+}
+.delta-up { background:rgba(0,212,170,.12); color:var(--green); }
+.delta-down { background:rgba(255,77,106,.12); color:var(--red); }
+
+/* ── Grid 2-col ── */
+.grid2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:16px; }
+.grid3 { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-bottom:16px; }
+
+/* ── Card ── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius:10px;
+  overflow:hidden;
+}
+.card-head {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:14px 18px;
+  border-bottom:1px solid var(--border);
+}
+.card-title { font-size:.8rem; font-weight:600; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+.card-body { padding:18px; }
+
+/* ── Table ── */
+.tbl { width:100%; border-collapse:collapse; font-size:.8rem; }
+.tbl th { text-align:left; font-size:.65rem; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; padding:8px 12px; border-bottom:1px solid var(--border); }
+.tbl td { padding:10px 12px; border-bottom:1px solid var(--border); vertical-align:middle; }
+.tbl tr:last-child td { border-bottom:none; }
+.tbl tr:hover td { background:rgba(255,255,255,.02); }
+
+/* ── Tags ── */
+.tag {
+  display:inline-block;
+  padding:2px 8px;
+  border-radius:4px;
+  font-size:.65rem;
+  font-weight:700;
+  letter-spacing:.04em;
+}
+.tag-green { background:rgba(0,212,170,.12); color:var(--green); border:1px solid rgba(0,212,170,.2); }
+.tag-red { background:rgba(255,77,106,.12); color:var(--red); border:1px solid rgba(255,77,106,.2); }
+.tag-amber { background:rgba(245,166,35,.12); color:var(--amber); border:1px solid rgba(245,166,35,.2); }
+.tag-blue { background:rgba(77,159,255,.12); color:var(--blue); border:1px solid rgba(77,159,255,.2); }
+.tag-purple { background:rgba(123,97,255,.12); color:var(--accent2); border:1px solid rgba(123,97,255,.2); }
+
+/* ── Chart wrapper ── */
+.chart-wrap { position:relative; height:220px; }
+
+/* ── Alert feed ── */
+.alert-item {
+  display:flex;
+  gap:12px;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+  align-items:flex-start;
+}
+.alert-item:last-child { border-bottom:none; }
+.alert-icon {
+  width:32px; height:32px;
+  border-radius:8px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:14px;
+  flex-shrink:0;
+}
+.ai-red { background:rgba(255,77,106,.12); }
+.ai-green { background:rgba(0,212,170,.12); }
+.ai-amber { background:rgba(245,166,35,.12); }
+.ai-purple { background:rgba(123,97,255,.12); }
+.alert-content { flex:1; min-width:0; }
+.alert-title { font-size:.8rem; font-weight:600; margin-bottom:3px; }
+.alert-meta { font-size:.7rem; color:var(--muted); }
+.alert-price {
+  text-align:right;
+  flex-shrink:0;
+}
+.alert-price .now { font-size:.9rem; font-weight:700; }
+.alert-price .chg { font-size:.7rem; }
+
+/* ── Opportunity list ── */
+.opp-item {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
+}
+.opp-item:last-child { border-bottom:none; }
+.opp-score {
+  width:36px; height:36px;
+  border-radius:8px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:.75rem;
+  font-weight:700;
+  flex-shrink:0;
+}
+.score-a { background:rgba(0,212,170,.15); color:var(--green); }
+.score-b { background:rgba(245,166,35,.15); color:var(--amber); }
+.score-c { background:rgba(90,98,120,.15); color:var(--muted); }
+.opp-name { font-size:.82rem; font-weight:500; margin-bottom:2px; }
+.opp-sub { font-size:.7rem; color:var(--muted); }
+.opp-right { margin-left:auto; text-align:right; }
+.opp-price { font-size:.9rem; font-weight:700; }
+.opp-drop { font-size:.7rem; color:var(--green); }
+
+/* ── Telegram Config Panel ── */
+.tg-panel {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius:10px;
+  padding:20px;
+  margin-bottom:20px;
+}
+.tg-step {
+  display:flex;
+  gap:14px;
+  margin-bottom:18px;
+  align-items:flex-start;
+}
+.tg-step:last-child { margin-bottom:0; }
+.tg-num {
+  width:26px; height:26px;
+  border-radius:50%;
+  background: rgba(0,212,170,.12);
+  border:1px solid rgba(0,212,170,.25);
+  color:var(--accent);
+  display:flex; align-items:center; justify-content:center;
+  font-size:.7rem;
+  font-weight:700;
+  flex-shrink:0;
+}
+.tg-step-body { flex:1; }
+.tg-step-title { font-size:.82rem; font-weight:600; margin-bottom:6px; }
+.tg-step-text { font-size:.75rem; color:var(--muted); line-height:1.6; }
+.code-inline {
+  display:inline-block;
+  background: rgba(0,212,170,.08);
+  border:1px solid rgba(0,212,170,.15);
+  color:var(--accent);
+  padding:1px 7px;
+  border-radius:4px;
+  font-family:var(--font-mono);
+  font-size:.75rem;
+}
+.field-group { margin-bottom:14px; }
+.field-label { font-size:.7rem; color:var(--muted); letter-spacing:.05em; text-transform:uppercase; margin-bottom:6px; display:block; }
+input[type=text] {
+  width:100%;
+  background: var(--bg);
+  border:1px solid var(--border2);
+  border-radius:6px;
+  padding:9px 12px;
+  color:var(--text);
+  font-family:var(--font-mono);
+  font-size:.82rem;
+  transition: border-color .15s;
+  outline:none;
+}
+input[type=text]:focus { border-color:var(--accent); }
+input[type=text]::placeholder { color:var(--muted); }
+
+/* ── Log terminal ── */
+.log-terminal {
+  background:#000;
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:14px;
+  height:180px;
+  overflow-y:auto;
+  font-size:.72rem;
+  line-height:1.9;
+}
+.log-terminal::-webkit-scrollbar { width:4px; }
+.log-terminal::-webkit-scrollbar-track { background:transparent; }
+.log-terminal::-webkit-scrollbar-thumb { background:var(--border2); border-radius:4px; }
+.log-ok { color:var(--green); }
+.log-warn { color:var(--amber); }
+.log-err { color:var(--red); }
+.log-info { color:#79c0ff; }
+.log-dim { color:#444; }
+.log-text { color:#888; }
+
+/* ── Progress bar ── */
+.pbar-wrap { margin:6px 0; }
+.pbar-label { display:flex; justify-content:space-between; font-size:.7rem; color:var(--muted); margin-bottom:4px; }
+.pbar { height:4px; background:var(--border); border-radius:4px; overflow:hidden; }
+.pbar-fill { height:100%; border-radius:4px; transition:width .6s ease; }
+.pbar-green { background: var(--green); box-shadow:0 0 6px rgba(0,212,170,.4); }
+.pbar-red { background: var(--red); }
+.pbar-amber { background: var(--amber); }
+
+/* ── Scrollbar global ── */
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border2); border-radius:4px; }
+
+/* ── Animations ── */
+.fade-in { animation: fadeIn .3s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── Responsive ── */
+@media(max-width:900px){
+  .layout { grid-template-columns:1fr; }
+  aside { display:none; }
+  .metrics { grid-template-columns:repeat(2,1fr); }
+  .grid2,.grid3 { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <div class="logo">Price<span>Tracker</span></div>
+    <div style="font-size:.65rem;color:var(--muted);border-left:1px solid var(--border);padding-left:12px;">v1.0 — monitor</div>
+  </div>
+  <div class="status-bar">
+    <div style="display:flex;align-items:center;gap:6px;">
+      <div class="live-dot"></div>
+      <span id="live-status">Aguardando API...</span>
+    </div>
+    <span id="last-update">–</span>
+    <button class="btn btn-accent" onclick="runScraping()">▶ Coletar agora</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="nav-section">
+      <div class="nav-label">Painel</div>
+      <div class="nav-item active" onclick="navigate('dashboard',this)">
+        <span class="icon">◈</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="navigate('produtos',this)">
+        <span class="icon">◻</span> Produtos
+      </div>
+      <div class="nav-item" onclick="navigate('alertas',this)">
+        <span class="icon">◈</span> Alertas
+        <span class="nav-badge" id="badge-alertas">2</span>
+      </div>
+      <div class="nav-item" onclick="navigate('oportunidades',this)">
+        <span class="icon">◈</span> Oportunidades
+        <span class="nav-badge amber">3</span>
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Configurar</div>
+      <div class="nav-item" onclick="navigate('telegram',this)">
+        <span class="icon">✈</span> Telegram
+      </div>
+      <div class="nav-item" onclick="navigate('config',this)">
+        <span class="icon">⚙</span> Configurações
+      </div>
+    </div>
+    <div class="nav-section" style="margin-top:auto;padding-top:20px;border-top:1px solid var(--border);margin-top:20px;">
+      <div style="padding:0 8px;">
+        <div style="font-size:.65rem;color:var(--muted);margin-bottom:6px;">API Status</div>
+        <div id="api-status-box" style="display:flex;align-items:center;gap:6px;font-size:.72rem;color:var(--muted);">
+          <div style="width:6px;height:6px;border-radius:50%;background:var(--amber);"></div>
+          <span id="api-status-text">Conectando...</span>
+        </div>
+        <div style="margin-top:10px;font-size:.65rem;color:var(--muted);">
+          <div>Base URL</div>
+          <div style="color:var(--accent);word-break:break-all;" id="api-url-display">localhost:8000</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+
+    <!-- ── DASHBOARD ── -->
+    <div id="page-dashboard" class="page active fade-in">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-sub">Visão geral do monitoramento em tempo real</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" onclick="loadData()">↺ Atualizar</button>
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric-card green">
+          <div class="metric-label">Produtos monitorados</div>
+          <div class="metric-value" id="m-produtos">–</div>
+          <div class="metric-sub" id="m-produtos-sub">carregando...</div>
+        </div>
+        <div class="metric-card amber">
+          <div class="metric-label">Alertas pendentes</div>
+          <div class="metric-value amber" id="m-alertas">–</div>
+          <div class="metric-sub" id="m-alertas-sub">carregando...</div>
+        </div>
+        <div class="metric-card red">
+          <div class="metric-label">Falsas promoções</div>
+          <div class="metric-value red" id="m-fakes">–</div>
+          <div class="metric-sub">últimas 24h</div>
+        </div>
+        <div class="metric-card blue">
+          <div class="metric-label">Oportunidades</div>
+          <div class="metric-value" style="color:var(--blue)" id="m-opps">–</div>
+          <div class="metric-sub">score ≥ 50</div>
+        </div>
+      </div>
+
+      <div class="grid3">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Histórico de preços</span>
+            <select id="chart-product" onchange="loadChart()" style="background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--font-mono);font-size:.72rem;padding:4px 8px;border-radius:5px;outline:none;">
+              <option value="">Selecione um produto</option>
+            </select>
+          </div>
+          <div class="card-body">
+            <div class="chart-wrap">
+              <canvas id="priceChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Alertas recentes</span>
+            <span class="tag tag-amber" id="alert-count-badge">carregando</span>
+          </div>
+          <div class="card-body" id="alerts-feed" style="padding:0 18px;">
+            <div style="padding:40px 0;text-align:center;color:var(--muted);font-size:.75rem;">Carregando alertas...</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Oportunidades de compra</span>
+          <button class="btn" onclick="navigate('oportunidades', document.querySelector('[data-page=oportunidades]'))">Ver todas →</button>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Score</th>
+                <th>Produto</th>
+                <th>Preço atual</th>
+                <th>Média 30d</th>
+                <th>Vs média</th>
+                <th>Mín. 90d</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="opp-table-body">
+              <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PRODUTOS ── -->
+    <div id="page-produtos" class="page fade-in">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Produtos</div>
+          <div class="page-sub">Gerencie os produtos monitorados</div>
+        </div>
+        <button class="btn btn-accent" onclick="showAddModal()">+ Adicionar produto</button>
+      </div>
+
+      <div class="card">
+        <div class="card-body" style="padding:0;">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Nome</th>
+                <th>Loja</th>
+                <th>Último preço</th>
+                <th>Variação</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="products-table-body">
+              <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Add product form -->
+      <div id="add-modal" style="display:none;margin-top:20px;">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Novo produto</span>
+            <button class="btn btn-red" onclick="hideAddModal()">Cancelar</button>
+          </div>
+          <div class="card-body">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+              <div class="field-group">
+                <label class="field-label">URL do produto *</label>
+                <input type="text" id="new-url" placeholder="https://www.mercadolivre.com.br/...">
+              </div>
+              <div class="field-group">
+                <label class="field-label">Nome *</label>
+                <input type="text" id="new-name" placeholder="Ex: Samsung Galaxy A55 256GB">
+              </div>
+              <div class="field-group">
+                <label class="field-label">Categoria</label>
+                <input type="text" id="new-cat" placeholder="Ex: Smartphones">
+              </div>
+              <div class="field-group">
+                <label class="field-label">Loja</label>
+                <select id="new-store" style="width:100%;background:var(--bg);border:1px solid var(--border2);border-radius:6px;padding:9px 12px;color:var(--text);font-family:var(--font-mono);font-size:.82rem;outline:none;">
+                  <option value="1">Mercado Livre</option>
+                  <option value="2">Amazon Brasil</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn btn-accent" onclick="addProduct()" style="margin-top:8px;">Salvar produto</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ALERTAS ── -->
+    <div id="page-alertas" class="page fade-in">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Alertas</div>
+          <div class="page-sub">Detecção de anomalias e oportunidades</div>
+        </div>
+        <button class="btn btn-accent" onclick="dispatchAlerts()">✈ Despachar pendentes</button>
+      </div>
+
+      <div class="metrics" style="grid-template-columns:repeat(3,1fr);">
+        <div class="metric-card red">
+          <div class="metric-label">Falsas promoções</div>
+          <div class="metric-value red" id="a-fakes">–</div>
+        </div>
+        <div class="metric-card green">
+          <div class="metric-label">Quedas de preço</div>
+          <div class="metric-value green" id="a-drops">–</div>
+        </div>
+        <div class="metric-card amber">
+          <div class="metric-label">Mínimos históricos</div>
+          <div class="metric-value amber" id="a-mins">–</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Feed de alertas</span>
+          <div style="display:flex;gap:8px;">
+            <select id="filter-type" onchange="loadAlerts()" style="background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--font-mono);font-size:.72rem;padding:4px 8px;border-radius:5px;outline:none;">
+              <option value="">Todos os tipos</option>
+              <option value="fake_promotion">Falsa promoção</option>
+              <option value="price_drop">Queda de preço</option>
+              <option value="lowest_ever">Mínimo histórico</option>
+              <option value="price_spike">Alta suspeita</option>
+            </select>
+            <select id="filter-status" onchange="loadAlerts()" style="background:var(--bg3);border:1px solid var(--border2);color:var(--text);font-family:var(--font-mono);font-size:.72rem;padding:4px 8px;border-radius:5px;outline:none;">
+              <option value="">Todos os status</option>
+              <option value="pending">Pendente</option>
+              <option value="sent">Enviado</option>
+              <option value="failed">Falhou</option>
+            </select>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Tipo</th>
+                <th>Produto</th>
+                <th>Preço atual</th>
+                <th>Variação</th>
+                <th>Confiança</th>
+                <th>Status</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-table-body">
+              <tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Carregando...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── OPORTUNIDADES ── -->
+    <div id="page-oportunidades" class="page fade-in">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Oportunidades</div>
+          <div class="page-sub">Melhores momentos para comprar agora</div>
+        </div>
+      </div>
+
+      <div id="opp-list" style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;">
+        <div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);font-size:.8rem;">Carregando oportunidades...</div>
+      </div>
+    </div>
+
+    <!-- ── TELEGRAM ── -->
+    <div id="page-telegram" class="page fade-in">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Configurar Telegram</div>
+          <div class="page-sub">Receba alertas direto no seu celular</div>
+        </div>
+      </div>
+
+      <div class="tg-panel">
+        <div class="tg-step">
+          <div class="tg-num">1</div>
+          <div class="tg-step-body">
+            <div class="tg-step-title">Crie um bot no BotFather</div>
+            <div class="tg-step-text">
+              Abra o Telegram e pesquise por <span class="code-inline">@BotFather</span>. Envie <span class="code-inline">/newbot</span>, escolha um nome e um username (deve terminar em <span class="code-inline">_bot</span>). O BotFather vai te retornar um token como:<br><br>
+              <span class="code-inline">5912345678:AAFjdkLp9mNzKl2aBC3xXyZ1234567abcDE</span>
+            </div>
+          </div>
+        </div>
+        <div class="tg-step">
+          <div class="tg-num">2</div>
+          <div class="tg-step-body">
+            <div class="tg-step-title">Descubra seu Chat ID</div>
+            <div class="tg-step-text">
+              Envie qualquer mensagem pro seu bot. Depois acesse:<br>
+              <span class="code-inline">https://api.telegram.org/bot&lt;SEU_TOKEN&gt;/getUpdates</span><br><br>
+              Procure o campo <span class="code-inline">"id"</span> dentro de <span class="code-inline">"chat"</span>. Esse é o seu Chat ID.
+            </div>
+          </div>
+        </div>
+        <div class="tg-step">
+          <div class="tg-num">3</div>
+          <div class="tg-step-body">
+            <div class="tg-step-title">Cole as credenciais abaixo e salve no .env</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="card-title">Credenciais do bot</span></div>
+        <div class="card-body">
+          <div class="field-group">
+            <label class="field-label">Token do bot</label>
+            <input type="text" id="tg-token" placeholder="5912345678:AAFjdkLp9mNzKl2aBC3xXyZ1234567abcDE">
+          </div>
+          <div class="field-group">
+            <label class="field-label">Chat ID</label>
+            <input type="text" id="tg-chatid" placeholder="-100123456789  ou  123456789">
+          </div>
+          <div style="display:flex;gap:10px;margin-top:16px;">
+            <button class="btn btn-accent" onclick="testTelegram()">Testar conexão</button>
+            <button class="btn" onclick="saveTelegramConfig()">Salvar no .env</button>
+          </div>
+          <div id="tg-result" style="margin-top:14px;display:none;"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-head"><span class="card-title">O que você receberá</span></div>
+        <div class="card-body" style="padding:0;">
+          <div class="alert-item" style="padding:14px 18px;">
+            <div class="alert-icon ai-red">⚠</div>
+            <div class="alert-content">
+              <div class="alert-title">Falsa promoção detectada</div>
+              <div class="alert-meta">Preço original inflado · confiança % · link direto</div>
+            </div>
+          </div>
+          <div class="alert-item" style="padding:14px 18px;">
+            <div class="alert-icon ai-green">↓</div>
+            <div class="alert-content">
+              <div class="alert-title">Queda de preço</div>
+              <div class="alert-meta">% de queda vs média 30d · preço atual e anterior</div>
+            </div>
+          </div>
+          <div class="alert-item" style="padding:14px 18px;">
+            <div class="alert-icon ai-purple">★</div>
+            <div class="alert-content">
+              <div class="alert-title">Mínimo histórico</div>
+              <div class="alert-meta">Menor preço já registrado · oportunidade imediata</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── CONFIG ── -->
+    <div id="page-config" class="page fade-in">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Configurações</div>
+          <div class="page-sub">Conecte a API e ajuste parâmetros</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-head"><span class="card-title">Conexão com a API</span></div>
+        <div class="card-body">
+          <div class="field-group">
+            <label class="field-label">URL base da API</label>
+            <input type="text" id="cfg-api-url" placeholder="http://localhost:8000" value="http://localhost:8000">
+          </div>
+          <div style="display:flex;gap:10px;margin-top:8px;">
+            <button class="btn btn-accent" onclick="saveApiConfig()">Conectar</button>
+            <button class="btn" onclick="testApi()">Testar conexão</button>
+          </div>
+          <div id="api-test-result" style="margin-top:10px;font-size:.75rem;display:none;"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-head"><span class="card-title">Log em tempo real</span></div>
+        <div class="card-body" style="padding:14px;">
+          <div class="log-terminal" id="log-terminal">
+            <span class="log-dim">Aguardando conexão com a API...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span class="card-title">Limites de alerta (leitura)</span></div>
+        <div class="card-body">
+          <div class="pbar-wrap">
+            <div class="pbar-label"><span>Queda de preço</span><span>10%</span></div>
+            <div class="pbar"><div class="pbar-fill pbar-green" style="width:10%"></div></div>
+          </div>
+          <div class="pbar-wrap">
+            <div class="pbar-label"><span>Alta suspeita</span><span>15%</span></div>
+            <div class="pbar"><div class="pbar-fill pbar-amber" style="width:15%"></div></div>
+          </div>
+          <div class="pbar-wrap">
+            <div class="pbar-label"><span>Confiança mínima (falsa promo)</span><span>75%</span></div>
+            <div class="pbar"><div class="pbar-fill pbar-red" style="width:75%"></div></div>
+          </div>
+          <div style="font-size:.72rem;color:var(--muted);margin-top:12px;">Para alterar, edite o arquivo <span class="code-inline">config/.env</span> e reinicie o servidor.</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let API_URL = localStorage.getItem('pt_api_url') || 'http://localhost:8000';
+let priceChart = null;
+let logLines = [];
+
+document.getElementById('cfg-api-url').value = API_URL;
+document.getElementById('api-url-display').textContent = API_URL.replace('http://','');
+
+// ── Navigation ─────────────────────────────────────────────────────────────
+function navigate(page, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  if (el && el.classList) el.classList.add('active');
+  if (page === 'alertas') loadAlerts();
+  if (page === 'oportunidades') loadOpportunities();
+  if (page === 'produtos') loadProducts();
+}
+
+// ── API Helpers ────────────────────────────────────────────────────────────
+async function apiFetch(path, opts = {}) {
+  const resp = await fetch(API_URL + path, {
+    headers: { 'Content-Type': 'application/json', ...opts.headers },
+    ...opts
+  });
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+
+function log(msg, type = 'text') {
+  const map = { ok:'log-ok', warn:'log-warn', err:'log-err', info:'log-info', dim:'log-dim' };
+  const cls = map[type] || 'log-text';
+  const time = new Date().toLocaleTimeString('pt-BR');
+  logLines.push(`<span class="${cls}">[${time}] ${msg}</span>`);
+  if (logLines.length > 60) logLines.shift();
+  const t = document.getElementById('log-terminal');
+  t.innerHTML = logLines.join('<br>');
+  t.scrollTop = t.scrollHeight;
+}
+
+// ── Load All Data ──────────────────────────────────────────────────────────
+async function loadData() {
+  setApiStatus('conectando', 'Conectando...');
+  log('Iniciando carregamento de dados...', 'dim');
+  try {
+    await Promise.all([loadMetrics(), loadAlertsFeed(), loadOppTable(), loadProductsSelect()]);
+    setApiStatus('ok', 'Online');
+    updateLastUpdate();
+    log('Dados carregados com sucesso.', 'ok');
+  } catch(e) {
+    setApiStatus('offline', 'Offline');
+    log('Erro ao conectar com a API: ' + e.message, 'err');
+    loadDemoData();
+  }
+}
+
+function updateLastUpdate() {
+  document.getElementById('last-update').textContent =
+    'Atualizado ' + new Date().toLocaleTimeString('pt-BR');
+}
+
+function setApiStatus(state, text) {
+  const dot = document.querySelector('#api-status-box div');
+  const txt = document.getElementById('api-status-text');
+  const colors = { ok: '#00d4aa', offline: '#ff4d6a', conectando: '#f5a623' };
+  dot.style.background = colors[state] || '#5a6278';
+  txt.textContent = text;
+  document.getElementById('live-status').textContent =
+    state === 'ok' ? 'Sistema operacional' : state === 'offline' ? 'API offline' : 'Conectando...';
+}
+
+// ── Metrics ────────────────────────────────────────────────────────────────
+async function loadMetrics() {
+  const [products, alerts, opps] = await Promise.all([
+    apiFetch('/products'),
+    apiFetch('/alerts?limit=100'),
+    apiFetch('/opportunities'),
+  ]);
+  document.getElementById('m-produtos').textContent = products.length;
+  document.getElementById('m-produtos-sub').textContent =
+    products.filter(p => p.is_active).length + ' ativos';
+  const pending = alerts.filter(a => a.status === 'pending').length;
+  document.getElementById('m-alertas').textContent = pending;
+  document.getElementById('m-alertas-sub').textContent = alerts.length + ' no total';
+  document.getElementById('badge-alertas').textContent = pending;
+  const fakes = alerts.filter(a => a.alert_type === 'fake_promotion').length;
+  document.getElementById('m-fakes').textContent = fakes;
+  const highScore = (opps.opportunities || []).filter(o => o.opportunity_score >= 50).length;
+  document.getElementById('m-opps').textContent = highScore;
+  document.getElementById('a-fakes').textContent = fakes;
+  document.getElementById('a-drops').textContent = alerts.filter(a => a.alert_type === 'price_drop').length;
+  document.getElementById('a-mins').textContent = alerts.filter(a => a.alert_type === 'lowest_ever').length;
+}
+
+// ── Alerts Feed ────────────────────────────────────────────────────────────
+async function loadAlertsFeed() {
+  const data = await apiFetch('/alerts?limit=5');
+  renderAlertsFeed(data);
+  document.getElementById('alert-count-badge').textContent = data.length + ' alertas';
+}
+
+function renderAlertsFeed(alerts) {
+  const feed = document.getElementById('alerts-feed');
+  if (!alerts.length) { feed.innerHTML = '<div style="padding:30px 0;text-align:center;color:var(--muted);font-size:.75rem;">Nenhum alerta.</div>'; return; }
+  const icons = { fake_promotion: ['⚠','ai-red'], price_drop: ['↓','ai-green'], lowest_ever: ['★','ai-purple'], price_spike: ['↑','ai-amber'] };
+  feed.innerHTML = alerts.map(a => {
+    const [ic, cls] = icons[a.alert_type] || ['!','ai-amber'];
+    const chgStr = a.change_pct != null ? (a.change_pct > 0 ? '+' : '') + (a.change_pct * 100).toFixed(1) + '%' : '';
+    const chgCls = a.change_pct < 0 ? 'log-ok' : 'log-warn';
+    return `<div class="alert-item">
+      <div class="alert-icon ${cls}">${ic}</div>
+      <div class="alert-content">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-meta">${new Date(a.created_at).toLocaleString('pt-BR')}</div>
+      </div>
+      <div class="alert-price">
+        ${a.current_price ? `<div class="now">R$${a.current_price.toLocaleString('pt-BR',{minimumFractionDigits:2})}</div>` : ''}
+        ${chgStr ? `<div class="chg ${chgCls}">${chgStr}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Alerts Table ────────────────────────────────────────────────────────────
+async function loadAlerts() {
+  const type = document.getElementById('filter-type').value;
+  const status = document.getElementById('filter-status').value;
+  let url = '/alerts?limit=50';
+  if (type) url += '&alert_type=' + type;
+  if (status) url += '&status=' + status;
+  const data = await apiFetch(url).catch(() => []);
+  const tbody = document.getElementById('alerts-table-body');
+  const typeLabels = { fake_promotion:['Falsa promoção','tag-red'], price_drop:['Queda','tag-green'], lowest_ever:['Mínimo histórico','tag-purple'], price_spike:['Alta suspeita','tag-amber'] };
+  const statusLabels = { pending:['Pendente','tag-amber'], sent:['Enviado','tag-green'], failed:['Falhou','tag-red'] };
+  tbody.innerHTML = data.length ? data.map(a => {
+    const [tl, tc] = typeLabels[a.alert_type] || [a.alert_type, 'tag-blue'];
+    const [sl, sc] = statusLabels[a.status] || [a.status, 'tag-blue'];
+    const chg = a.change_pct != null ? (a.change_pct > 0 ? '+' : '') + (a.change_pct * 100).toFixed(1) + '%' : '–';
+    const conf = a.confidence != null ? (a.confidence * 100).toFixed(0) + '%' : '–';
+    return `<tr>
+      <td><span class="tag ${tc}">${tl}</span></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${a.title.replace(/^[^\s]+\s/,'')}</td>
+      <td>${a.current_price ? 'R$' + a.current_price.toLocaleString('pt-BR',{minimumFractionDigits:2}) : '–'}</td>
+      <td style="color:${a.change_pct < 0 ? 'var(--green)' : 'var(--red)'}">${chg}</td>
+      <td>${conf}</td>
+      <td><span class="tag ${sc}">${sl}</span></td>
+      <td style="color:var(--muted);font-size:.7rem;">${new Date(a.created_at).toLocaleDateString('pt-BR')}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Nenhum alerta encontrado.</td></tr>`;
+}
+
+// ── Products ────────────────────────────────────────────────────────────────
+async function loadProducts() {
+  const products = await apiFetch('/products').catch(() => []);
+  const tbody = document.getElementById('products-table-body');
+  tbody.innerHTML = products.length ? products.map(p => `
+    <tr>
+      <td style="color:var(--muted)">#${p.id}</td>
+      <td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${p.name}</td>
+      <td><span class="tag tag-blue">${p.store_id === 1 ? 'Mercado Livre' : 'Amazon'}</span></td>
+      <td>–</td>
+      <td>–</td>
+      <td><span class="tag ${p.is_active ? 'tag-green' : 'tag-red'}">${p.is_active ? 'Ativo' : 'Inativo'}</span></td>
+      <td><button class="btn" onclick="viewProduct(${p.id})" style="padding:4px 10px;font-size:.7rem;">Análise</button></td>
+    </tr>`) .join('') : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Nenhum produto. <a href="#" onclick="showAddModal()" style="color:var(--accent);">Adicionar →</a></td></tr>`;
+}
+
+async function loadProductsSelect() {
+  const products = await apiFetch('/products');
+  const sel = document.getElementById('chart-product');
+  sel.innerHTML = '<option value="">Selecione...</option>' +
+    products.map(p => `<option value="${p.id}">${p.name.substring(0,40)}</option>`).join('');
+  if (products.length) { sel.value = products[0].id; loadChart(); }
+}
+
+async function viewProduct(id) {
+  document.getElementById('chart-product').value = id;
+  navigate('dashboard', document.querySelector('.nav-item'));
+  await loadChart();
+}
+
+// ── Chart ──────────────────────────────────────────────────────────────────
+async function loadChart() {
+  const id = document.getElementById('chart-product').value;
+  if (!id) return;
+  const data = await apiFetch(`/products/${id}/prices?days=60`).catch(() => null);
+  if (!data || !data.prices) return;
+  const labels = data.prices.map(p => new Date(p.scraped_at).toLocaleDateString('pt-BR', {day:'2-digit',month:'2-digit'}));
+  const prices = data.prices.map(p => p.price);
+  if (priceChart) priceChart.destroy();
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  priceChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Preço (R$)',
+        data: prices,
+        borderColor: '#00d4aa',
+        backgroundColor: 'rgba(0,212,170,.06)',
+        borderWidth: 1.5,
+        pointRadius: 2,
+        pointHoverRadius: 5,
+        pointBackgroundColor: '#00d4aa',
+        fill: true,
+        tension: .3,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: '#1f2533', lineWidth: .5 }, ticks: { color: '#5a6278', font: { family: 'JetBrains Mono', size: 10 }, maxTicksLimit: 8 } },
+        y: { grid: { color: '#1f2533', lineWidth: .5 }, ticks: { color: '#5a6278', font: { family: 'JetBrains Mono', size: 10 }, callback: v => 'R$' + v.toLocaleString('pt-BR') } }
+      },
+      interaction: { intersect: false, mode: 'index' },
+    }
+  });
+}
+
+// ── Opportunities ───────────────────────────────────────────────────────────
+async function loadOppTable() {
+  const data = await apiFetch('/opportunities');
+  const opps = (data.opportunities || []).slice(0, 5);
+  const tbody = document.getElementById('opp-table-body');
+  tbody.innerHTML = opps.length ? opps.map(o => {
+    const sc = o.opportunity_score >= 70 ? 'score-a' : o.opportunity_score >= 45 ? 'score-b' : 'score-c';
+    const disc = o.discount_vs_avg_pct;
+    return `<tr>
+      <td><div class="opp-score ${sc}" style="width:28px;height:28px;">${Math.round(o.opportunity_score)}</div></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${o.product_name}</td>
+      <td style="font-weight:600;">R$${o.current_price.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td>R$${o.avg_price_30d.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td style="color:${disc > 0 ? 'var(--green)' : 'var(--red)'};">${disc > 0 ? '-' : '+'}${Math.abs(disc).toFixed(1)}%</td>
+      <td>R$${o.min_price_90d.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td><a href="${o.url}" target="_blank" style="color:var(--accent);font-size:.72rem;">Ver →</a></td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">Sem oportunidades no momento.</td></tr>`;
+}
+
+async function loadOpportunities() {
+  const data = await apiFetch('/opportunities').catch(() => ({ opportunities: [] }));
+  const opps = data.opportunities || [];
+  const list = document.getElementById('opp-list');
+  if (!opps.length) { list.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px;color:var(--muted);">Sem oportunidades no momento.</div>'; return; }
+  list.innerHTML = opps.map(o => {
+    const sc = o.opportunity_score >= 70 ? 'score-a' : o.opportunity_score >= 45 ? 'score-b' : 'score-c';
+    const disc = o.discount_vs_avg_pct;
+    return `<div class="card" style="animation:fadeIn .3s ease;">
+      <div class="card-body">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
+          <div class="opp-score ${sc}">${Math.round(o.opportunity_score)}</div>
+          <div style="flex:1;">
+            <div class="opp-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${o.product_name}</div>
+            <div class="opp-sub">Score de oportunidade</div>
+          </div>
+          <div class="opp-right">
+            <div class="opp-price" style="color:var(--green);">R$${o.current_price.toLocaleString('pt-BR',{minimumFractionDigits:2})}</div>
+            <div class="opp-drop">${disc > 0 ? '-' : '+'}${Math.abs(disc).toFixed(1)}% vs média</div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted);padding-top:10px;border-top:1px solid var(--border);">
+          <span>Média 30d: R$${o.avg_price_30d.toLocaleString('pt-BR',{minimumFractionDigits:2})}</span>
+          <span>Mín. 90d: R$${o.min_price_90d.toLocaleString('pt-BR',{minimumFractionDigits:2})}</span>
+          <a href="${o.url}" target="_blank" style="color:var(--accent);">Ver produto →</a>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Add Product ──────────────────────────────────────────────────────────────
+function showAddModal() { document.getElementById('add-modal').style.display = 'block'; }
+function hideAddModal() { document.getElementById('add-modal').style.display = 'none'; }
+
+async function addProduct() {
+  const url = document.getElementById('new-url').value.trim();
+  const name = document.getElementById('new-name').value.trim();
+  const cat = document.getElementById('new-cat').value.trim();
+  const store = document.getElementById('new-store').value;
+  if (!url || !name) { alert('URL e nome são obrigatórios.'); return; }
+  await apiFetch('/products', { method: 'POST', body: JSON.stringify({ url, name, category: cat, store_id: parseInt(store) }) });
+  hideAddModal();
+  loadProducts();
+  log('Produto adicionado: ' + name, 'ok');
+}
+
+// ── Scraping ─────────────────────────────────────────────────────────────────
+async function runScraping() {
+  const btn = document.querySelector('.btn-accent');
+  btn.textContent = '⏳ Coletando...';
+  btn.disabled = true;
+  log('Iniciando coleta de preços...', 'info');
+  try {
+    await apiFetch('/scrape/run', { method: 'POST' });
+    log('Scraping iniciado em background.', 'ok');
+    setTimeout(() => { loadData(); log('Dados atualizados.', 'ok'); }, 5000);
+  } catch(e) {
+    log('Erro ao iniciar scraping: ' + e.message, 'err');
+  }
+  setTimeout(() => { btn.textContent = '▶ Coletar agora'; btn.disabled = false; }, 3000);
+}
+
+async function dispatchAlerts() {
+  const data = await apiFetch('/alerts/dispatch', { method: 'POST' }).catch(() => ({ alerts_sent: 0 }));
+  log(`${data.alerts_sent} alerta(s) despachado(s) com sucesso.`, 'ok');
+  loadAlerts();
+}
+
+// ── Telegram ──────────────────────────────────────────────────────────────────
+async function testTelegram() {
+  const token = document.getElementById('tg-token').value.trim();
+  const chatId = document.getElementById('tg-chatid').value.trim();
+  const res = document.getElementById('tg-result');
+  if (!token || !chatId) { showResult(res, '❌ Preencha token e chat ID.', 'err'); return; }
+  res.style.display = 'block';
+  showResult(res, '⏳ Testando...', 'info');
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text: '✅ PriceTracker conectado com sucesso! Você receberá alertas de preços aqui.' })
+    });
+    const d = await r.json();
+    if (d.ok) {
+      showResult(res, '✅ Mensagem enviada! Verifique o Telegram.', 'ok');
+      log('Telegram testado com sucesso.', 'ok');
+    } else {
+      showResult(res, '❌ Erro: ' + d.description, 'err');
+    }
+  } catch(e) {
+    showResult(res, '❌ Erro de conexão: ' + e.message, 'err');
+  }
+}
+
+function saveTelegramConfig() {
+  const token = document.getElementById('tg-token').value.trim();
+  const chatId = document.getElementById('tg-chatid').value.trim();
+  const res = document.getElementById('tg-result');
+  const envContent = `TELEGRAM_ENABLED=true\nTELEGRAM_BOT_TOKEN=${token}\nTELEGRAM_CHAT_ID=${chatId}`;
+  const blob = new Blob([envContent], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'telegram.env';
+  a.click();
+  res.style.display = 'block';
+  showResult(res, '📥 Arquivo telegram.env baixado. Copie o conteúdo para config/.env e reinicie.', 'info');
+  log('Configuração do Telegram exportada.', 'ok');
+}
+
+function showResult(el, msg, type) {
+  const colors = { ok: 'var(--green)', err: 'var(--red)', info: 'var(--blue)' };
+  el.style.color = colors[type] || 'var(--text)';
+  el.style.fontSize = '.78rem';
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+// ── API Config ────────────────────────────────────────────────────────────────
+function saveApiConfig() {
+  API_URL = document.getElementById('cfg-api-url').value.replace(/\/$/, '');
+  localStorage.setItem('pt_api_url', API_URL);
+  document.getElementById('api-url-display').textContent = API_URL.replace('http://','');
+  log('URL da API atualizada: ' + API_URL, 'info');
+  loadData();
+}
+
+async function testApi() {
+  const res = document.getElementById('api-test-result');
+  res.style.display = 'block';
+  res.textContent = '⏳ Testando...';
+  res.style.color = 'var(--muted)';
+  try {
+    const d = await apiFetch('/health');
+    res.textContent = `✅ API online — v${d.version} — ${d.timestamp}`;
+    res.style.color = 'var(--green)';
+    log('API respondeu: ' + JSON.stringify(d), 'ok');
+  } catch(e) {
+    res.textContent = '❌ Sem resposta: ' + e.message;
+    res.style.color = 'var(--red)';
+    log('API offline: ' + e.message, 'err');
+  }
+}
+
+// ── Demo Data (when API offline) ──────────────────────────────────────────────
+function loadDemoData() {
+  log('API offline — exibindo dados de demonstração.', 'warn');
+  document.getElementById('m-produtos').textContent = '13';
+  document.getElementById('m-produtos-sub').textContent = '13 ativos';
+  document.getElementById('m-alertas').textContent = '2';
+  document.getElementById('m-alertas-sub').textContent = '47 no total';
+  document.getElementById('badge-alertas').textContent = '2';
+  document.getElementById('m-fakes').textContent = '1';
+  document.getElementById('m-opps').textContent = '3';
+  document.getElementById('a-fakes').textContent = '1';
+  document.getElementById('a-drops').textContent = '2';
+  document.getElementById('a-mins').textContent = '1';
+  document.getElementById('alert-count-badge').textContent = '4 alertas';
+
+  renderAlertsFeed([
+    { alert_type:'fake_promotion', title:'⚠ Falsa promoção: Notebook Dell Inspiron', current_price:3199, change_pct:-0.30, created_at: new Date().toISOString() },
+    { alert_type:'price_drop', title:'📉 Queda: JBL Tune 510BT Bluetooth', current_price:219.90, change_pct:-0.26, created_at: new Date().toISOString() },
+    { alert_type:'lowest_ever', title:'🏆 Mínimo histórico: Smart TV LG 55"', current_price:4899, change_pct:null, created_at: new Date().toISOString() },
+  ]);
+
+  const demoOpps = [
+    { opportunity_score:87, product_name:'JBL Tune 510BT Bluetooth', current_price:219.90, avg_price_30d:297, min_price_90d:214.90, discount_vs_avg_pct:26.0, url:'#' },
+    { opportunity_score:74, product_name:'AirFryer Philips Walita 4,1L', current_price:359.90, avg_price_30d:419, min_price_90d:349.90, discount_vs_avg_pct:14.1, url:'#' },
+    { opportunity_score:42, product_name:'Samsung Galaxy A55 5G 256GB', current_price:1849, avg_price_30d:2010, min_price_90d:1790, discount_vs_avg_pct:8.0, url:'#' },
+  ];
+  const tbody = document.getElementById('opp-table-body');
+  tbody.innerHTML = demoOpps.map(o => {
+    const sc = o.opportunity_score >= 70 ? 'score-a' : 'score-b';
+    return `<tr>
+      <td><div class="opp-score ${sc}" style="width:28px;height:28px;">${Math.round(o.opportunity_score)}</div></td>
+      <td>${o.product_name}</td>
+      <td style="font-weight:600;">R$${o.current_price.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td>R$${o.avg_price_30d.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td style="color:var(--green);">-${o.discount_vs_avg_pct.toFixed(1)}%</td>
+      <td>R$${o.min_price_90d.toLocaleString('pt-BR',{minimumFractionDigits:2})}</td>
+      <td><span style="color:var(--muted);font-size:.7rem;">demo</span></td>
+    </tr>`;
+  }).join('');
+
+  // Demo chart
+  const labels = Array.from({length:30}, (_, i) => {
+    const d = new Date(); d.setDate(d.getDate() - (29 - i));
+    return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  });
+  const prices = Array.from({length:30}, (_, i) => 3800 + Math.sin(i/3)*200 + Math.random()*100 - 50);
+  if (priceChart) priceChart.destroy();
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  priceChart = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets:[{ label:'Preço (R$)', data:prices, borderColor:'#00d4aa', backgroundColor:'rgba(0,212,170,.06)', borderWidth:1.5, pointRadius:2, fill:true, tension:.3 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{color:'#1f2533'},ticks:{color:'#5a6278',font:{family:'JetBrains Mono',size:10},maxTicksLimit:8}}, y:{grid:{color:'#1f2533'},ticks:{color:'#5a6278',font:{family:'JetBrains Mono',size:10},callback:v=>'R$'+v.toLocaleString('pt-BR')}} }, interaction:{intersect:false,mode:'index'} }
+  });
+  document.getElementById('chart-product').innerHTML = '<option>Notebook Dell Inspiron (demo)</option>';
+  updateLastUpdate();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadData();
+setInterval(loadData, 60000);
+</script>
+</body>
+</html>

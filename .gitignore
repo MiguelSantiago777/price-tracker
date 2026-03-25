@@ -1,0 +1,56 @@
+# ── Python ─────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# ── Ambiente virtual ────────────────────────────────
+venv/
+env/
+.venv/
+ENV/
+
+# ── Banco de dados ──────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+
+# ── Variáveis de ambiente (NUNCA commitar!) ─────────
+config/.env
+.env
+.env.local
+.env.production
+
+# ── Logs ────────────────────────────────────────────
+logs/
+*.log
+
+# ── Exports ─────────────────────────────────────────
+exports/
+
+# ── Playwright / Selenium ───────────────────────────
+.playwright/
+playwright-report/
+
+# ── IDEs ────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# ── Pytest ──────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ── Misc ────────────────────────────────────────────
+*.bak
+*.tmp
